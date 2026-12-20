@@ -1,0 +1,28 @@
+# Personal financial data
+*.csv
+*.xlsx
+*.xls
+*.txt
+
+# Allow demonstration data
+!sample_data/
+!sample_data/**/*.csv
+!sample_data/**/*.xlsx
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environments
+.venv/
+venv/
+
+# Environment variables and API keys
+.env
+.env.*
+
+# IDE settings
+.vscode/
+# Operating system files
+Thumbs.db
+.DS_Store

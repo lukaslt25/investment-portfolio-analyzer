@@ -1,0 +1,11 @@
+Action,Time (UTC),ISIN,Ticker,Name,Notes,ID,No. of shares,Price / share,Currency (Price / share),Exchange rate,Result,Currency (Result),Total,Currency (Total),Merchant name,Merchant category,ATM Withdrawal Fee
+Deposit,2025-01-11T12:00:00,,,,Synthetic demo,DEMO-1,,,,,,,5300,EUR,,,
+Card debit,2025-01-12T12:00:00,,,,Synthetic demo,DEMO-2,,,,,,,-100,EUR,,,
+Withdrawal,2025-01-13T12:00:00,,,,Synthetic demo,DEMO-3,,,,,,,-100,EUR,,,
+Interest on cash,2025-01-14T12:00:00,,,,Synthetic demo,DEMO-4,,,,,,,2,EUR,,,
+Spending cashback,2025-01-15T12:00:00,,,,Synthetic demo,DEMO-5,,,,,,,3,EUR,,,
+New card cost,2025-01-16T12:00:00,,,,Synthetic demo,DEMO-6,,,,,,,-5,EUR,,,
+Market buy,2025-01-17T12:00:00,,DEMO_CLOSED,DEMO_CLOSED,Synthetic demo,DEMO-7,10,10,EUR,1,,,100,EUR,,,
+Market sell,2025-01-18T12:00:00,,DEMO_CLOSED,DEMO_CLOSED,Synthetic demo,DEMO-8,10,11,EUR,1,10,EUR,110,EUR,,,
+Market buy,2025-01-19T12:00:00,,DEMO_WORLD,DEMO_WORLD,Synthetic demo,DEMO-9,50,100,EUR,1,,,5000,EUR,,,
+Market buy,2025-01-20T12:00:00,,DEMO_SMALL,DEMO_SMALL,Synthetic demo,DEMO-10,10,10,EUR,1,,,100,EUR,,,

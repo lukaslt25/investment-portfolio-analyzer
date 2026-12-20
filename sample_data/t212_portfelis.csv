@@ -1,0 +1,4 @@
+Slice,Name,Invested value,Value,Result,Owned quantity,Dividends gained,Dividends cash,Dividends reinvested
+DEMO_WORLD,Synthetic World ETF,5000,5350,350,50,0,0,0
+DEMO_SMALL,Synthetic Small Cap ETF,100,140,40,10,0,0,0
+Total,,5100,5490,390,60,0,0,0
