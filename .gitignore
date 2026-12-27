@@ -26,3 +26,10 @@ venv/
 # Operating system files
 Thumbs.db
 .DS_Store
+
+# Local demo working directory and private exports
+/demo_run/
+/private_data/
+*.zip
+*.pbix
+!requirements.txt

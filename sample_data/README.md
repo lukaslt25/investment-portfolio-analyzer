@@ -2,7 +2,7 @@
 
 All records, instruments, transaction identifiers, prices, balances and exchange rates in this directory are synthetic. The fixed exchange rate of 1.20 USD per EUR is for testing only and is not an actual ECB historical rate.
 
-Copy the five input files to the project root (next to portfolio_analyzer.py). Set the Freedom24 cash balance to 0.00 EUR and Trading 212 cash balance to 10.00 EUR, then run the analyzer from that directory.
+Run `python portfolio_analyzer.py` from the project root. Cash balances are set automatically for this demo.
 
 Expected results:
 - Freedom24 net contributed capital: -100 EUR; financial result: +100 EUR.

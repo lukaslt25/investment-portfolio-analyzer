@@ -2,9 +2,17 @@
 # 1. BIBLIOTEKOS
 # ==================================================
 
+import argparse
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import openpyxl
 import csv
 from datetime import datetime, timedelta
+# Importuojame automatinį ECB valiutų kursų užkrovimą
+from ecb_api import uzkrauti_ecb_kursus, apdoroti_ecb_duomenis
 
 # ==================================================
 # 2. FUNKCIJOS
@@ -262,23 +270,71 @@ def skaiciuoti_t212_kapitala(failo_pavadinimas):
 
 
     return t212_inasai_eur, t212_isemimai_eur, t212_korteles_islaidos_eur, t212_grynieji_eur, t212_korteles_grazinimai_eur, t212_cashback_eur, t212_palukanos_eur, t212_korteles_mokestis_eur
+
+
+# Atkuriame Freedom24 pinigų likučius originaliomis valiutomis
+def skaiciuoti_f24_likucius(operaciju_lapas, sandoriai, keitimai):
+
+    # Sukuriame žodyną valiutų likučiams kaupti
+    likuciai = {"EUR": 0.0, "USD": 0.0}
+
+        # Nuskaitome sąskaitos operacijų sumas ir valiutas
+    for eilute in operaciju_lapas.iter_rows(min_row=2, values_only=True):
+        suma = float(eilute[4])
+        # Atnaujiname atitinkamos valiutos likutį
+        valiuta = eilute[5]
+        likuciai[valiuta] += suma
+        # Įtraukiame prekybos sandorių pinigų srautus
+    for sandoris in sandoriai:
+        operacija = sandoris[3]
+        suma = float(sandoris[6])
+        valiuta = sandoris[7]
+        if operacija == "Pirkimas":
+            likuciai[valiuta] -= suma
+        elif operacija == "Pardavimas":
+            likuciai[valiuta] += suma
+        # Įtraukiame valiutų keitimo operacijas
+    for keitimas in keitimai:
+        atiduota_valiuta, gauta_valiuta = keitimas["valiutu_pora"].split("/")
+        atiduota_suma = keitimas["kiekis"]
+        gauta_suma = keitimas["gauta_suma"]
+
+        # Atnaujiname abiejų valiutų likučius
+        likuciai[atiduota_valiuta] -= atiduota_suma
+        likuciai[gauta_valiuta] += gauta_suma
+        # Grąžiname apskaičiuotus valiutų likučius
+    return likuciai
     
 # ==================================================
 # 3. ECB KURSŲ NUSKAITYMAS
 # ==================================================
 
-ecb_kursai = {}
+# Demonstraciją vykdome atskirame kataloge su išgalvotais duomenimis.
+parser = argparse.ArgumentParser(description="Investicinio portfelio analizė")
+parser.add_argument("--live", action="store_true", help="Naudoti darbo katalogo išrašus ir ECB API")
+parser.add_argument("--f24-cash", type=float)
+parser.add_argument("--t212-cash", type=float)
+parser.add_argument("--zero-fee-usd", action="append", default=[], help="Patvirtinto F24 sandorio be komisinių USD numeris")
+parser.add_argument("--demo-worker", action="store_true", help=argparse.SUPPRESS)
+args = parser.parse_args()
+if not args.live and not args.demo_worker:
+    if args.f24_cash is not None or args.t212_cash is not None or args.zero_fee_usd:
+        parser.error("Asmeniniams duomenims reikia --live")
+    programa = Path(__file__).resolve()
+    with TemporaryDirectory() as katalogas:
+        for failas in (programa.parent / "sample_data").iterdir():
+            if failas.suffix in (".xlsx", ".csv"):
+                shutil.copyfile(failas, Path(katalogas) / failas.name)
+        rezultatas = subprocess.run([sys.executable, "-B", str(programa), "--demo-worker"], cwd=katalogas)
+    raise SystemExit(rezultatas.returncode)
 
-# Atidarome ECB istorinių kursų failą
-with open("ecb_kursai.csv", "r", encoding="utf-8-sig", newline="") as failas:
-    skaitytuvas = csv.DictReader(failas)
-    for eilute in skaitytuvas:
-        # Paimame ECB kurso datą iš CSV eilutės
-        data = eilute["TIME_PERIOD"]
-        kursas = float(eilute["OBS_VALUE"])
-
-        # Išsaugome ECB kursą pagal datą
-        ecb_kursai[data] = kursas
+if args.live:
+    if args.f24_cash is None or args.t212_cash is None:
+        parser.error("Nurodykite --f24-cash ir --t212-cash eurais")
+    ecb_kursai = uzkrauti_ecb_kursus("2024-07-25")
+else:
+    print("DEMO | Sintetiniai duomenys ir fiksuotas kursas")
+    ecb_kursai = apdoroti_ecb_duomenis(Path("ecb_kursai.csv").read_text(encoding="utf-8-sig"))
 
 # ==================================================
 # 4. FREEDOM24 SANDORIŲ APDOROJIMAS
@@ -302,8 +358,8 @@ keitimu_irasai = []
 # Saugome komisinius pagal sandorio numerį
 komisiniai_pagal_numeri = {}
 
-# Saugome patvirtintų sandorių be komisinių valiutas
-f24_be_komisiniu_valiutos = {}
+# Patvirtinti sandoriai be komisinių ir jų valiutos
+f24_be_komisiniu_valiutos = dict.fromkeys(args.zero_fee_usd, "USD")
 
 # Nuskaitome investicinius sandorius ir valiutos keitimus
 for eilute in lapas.iter_rows(min_row=2, values_only=True):
@@ -661,10 +717,7 @@ for i in range(len(f24_numeriai)):
             komisiniai_eur = None
             break
 
-    # Apvaliname bendrą sandorio komisinių sumą
-    if komisiniai_eur is not None:
-        komisiniai_eur = round(komisiniai_eur, 2)
-
+    # Išsaugome komisinius jų neapvalindami tarpiniuose skaičiavimuose.
     f24_sandoriai[i].append(komisiniai_eur)
 
 # Trading 212 prekybos komisiniai yra nuliniai
@@ -814,7 +867,7 @@ for irasas in irasai:
     if irasas["Operacija"] == "Pirkimas":
         pirkimai_eur = pirkimai_eur + float(irasas["Suma EUR"])
     elif irasas["Operacija"] ==  "Pardavimas":
-        pardavimai_eur = pardavimai_eur + float(irasas["Suma EUR"])
+         pardavimai_eur = pardavimai_eur + float(irasas["Suma EUR"])
     csv_srautas_eur += float(irasas["Pinigų srautas EUR"])
 bendras_srautas_eur = pardavimai_eur - pirkimai_eur - visi_komisiniai_eur
 
@@ -849,8 +902,8 @@ t212_grynasis_kapitalas_eur = (t212_inasai_eur - t212_isemimai_eur - t212_kortel
 Bendras_grynasis_kapitalas_eur = f24_grynasis_kapitalas_eur + t212_grynasis_kapitalas_eur
 
 # Rankiniu būdu atnaujiname faktinius brokerių pinigų likučius
-f24_laisvi_pinigai_eur = 0.00
-t212_laisvi_pinigai_eur = 10
+f24_laisvi_pinigai_eur = args.f24_cash if args.live else 0.0
+t212_laisvi_pinigai_eur = args.t212_cash if args.live else 10.0
 bendri_laisvi_pinigai_eur = f24_laisvi_pinigai_eur + t212_laisvi_pinigai_eur
 
 # ==================================================
@@ -1083,7 +1136,6 @@ for ticker, duomenys in t212_portfelis.items():
 
 kapitalo_skirtumas_eur = abs(kapitalo_prieaugis_eur - bendras_finansinis_rezultatas_eur)
 
-
 # ==================================================
 # 13. GALUTINĖ REZULTATŲ SUVESTINĖ
 # ==================================================
@@ -1276,6 +1328,16 @@ print(f"{'Rezultatas pagal turto vertę:':<35}{kapitalo_prieaugis_eur:>+15.2f} E
 print(f"{'Rezultatas pagal operacijas:':<35}{bendras_finansinis_rezultatas_eur:>+15.2f} EUR")
 print(f"{'Kontrolinis neatitikimas:':<35}{kapitalo_skirtumas_eur:>15.2f} EUR")
 
+# Nepriklausomai atkuriame Freedom24 valiutų likučius
+f24_likuciai = skaiciuoti_f24_likucius(
+    operaciju_lapas,
+    f24_sandoriai,
+    valiutos_keitimo_istorija
+)
+
+# Parodome apskaičiuotus Freedom24 valiutų likučius
+print(f"{'F24 EUR likutis:':<35}{f24_likuciai['EUR']:>15.2f} EUR")
+print(f"{'F24 USD likutis:':<35}{f24_likuciai['USD']:>z15.2f} USD")
 
 # Parodome duomenų kokybės patikrinimo rezultatus
 spausdinti_antraste("DUOMENŲ VALIDACIJA")
